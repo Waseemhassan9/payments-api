@@ -60,6 +60,34 @@ describe('payments API', () => {
     assert.equal(repository.items.size, 1);
   });
 
+  it('replay is byte-identical even if storage returns fields in another order', async () => {
+    // DynamoDB returns map attributes in arbitrary order; simulate that.
+    const realGet = repository.createIfAbsent.bind(repository);
+    const first = await post(app, { key: 'order' });
+    repository.createIfAbsent = async (item) => {
+      const result = await realGet(item);
+      if (!result.created) {
+        const reorder = (o) => Object.fromEntries(Object.entries(o).reverse());
+        result.item = reorder(result.item);
+        if (typeof result.item.response === 'object') result.item.response = reorder(result.item.response);
+      }
+      return result;
+    };
+    const second = await post(app, { key: 'order' });
+    assert.equal(second.body, first.body);
+  });
+
+  it('replays records stored before responses were kept as text', async () => {
+    repository.items.set('IDEMPOTENCY#legacy', {
+      pk: 'IDEMPOTENCY#legacy',
+      requestHash: (await import('../src/payments.js')).hashRequest({ amountMinor: 1050, currency: 'USD' }),
+      statusCode: 201,
+      response: { createdAt: 't', status: 'created', currency: 'USD', amountMinor: 1050, id: 'pay_old' },
+    });
+    const res = await post(app, { key: 'legacy' });
+    assert.equal(res.body, '{"id":"pay_old","amountMinor":1050,"currency":"USD","status":"created","createdAt":"t"}');
+  });
+
   it('same body with different JSON key order counts as the same request', async () => {
     const first = await post(app, { rawBody: '{"amountMinor":500,"currency":"EUR"}' });
     const second = await post(app, { rawBody: '{ "currency": "EUR", "amountMinor": 500 }' });

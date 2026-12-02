@@ -19,6 +19,16 @@ export function hashRequest({ amountMinor, currency }) {
   return createHash('sha256').update(`${amountMinor}|${currency}`).digest('hex');
 }
 
+// DynamoDB does not keep the order of map attributes, so the first answer is
+// stored as the exact JSON text that was sent. A replay returns that text
+// parsed again, which keeps the same fields in the same order, byte for byte.
+function decodeStoredResponse(stored) {
+  if (typeof stored === 'string') return JSON.parse(stored);
+  // Records written before responses were stored as text: rebuild the canonical field order.
+  const { id, amountMinor, currency, status, createdAt } = stored;
+  return { id, amountMinor, currency, status, createdAt };
+}
+
 export class PaymentService {
   constructor({ repository, clock = () => new Date(), idGenerator = randomUUID }) {
     this.repository = repository;
@@ -47,7 +57,7 @@ export class PaymentService {
       idempotencyKey,
       requestHash,
       statusCode: 201,
-      response: payment,
+      response: JSON.stringify(payment),
       createdAt: now,
     });
 
@@ -59,6 +69,6 @@ export class PaymentService {
       throw new IdempotencyConflictError();
     }
 
-    return { statusCode: result.item.statusCode, body: result.item.response, replayed: true };
+    return { statusCode: result.item.statusCode, body: decodeStoredResponse(result.item.response), replayed: true };
   }
 }

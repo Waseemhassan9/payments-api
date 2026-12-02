@@ -108,7 +108,7 @@ curl -s -X POST https://<alb>/payments \
 ```bash
 cd app && npm ci
 npm run lint
-npm test                                       # 27 unit tests, in-memory store
+npm test                                       # 29 unit tests, in-memory store
 docker run -d -p 8000:8000 amazon/dynamodb-local
 DYNAMODB_ENDPOINT=http://localhost:8000 npm test   # + 3 integration tests against real DynamoDB API
 
