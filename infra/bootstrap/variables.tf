@@ -14,6 +14,18 @@ variable "github_repo" {
   default     = "payments-api"
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub account ID of the owner (part of the OIDC sub claim). Empty = name-only sub format."
+  type        = string
+  default     = ""
+}
+
+variable "github_repo_id" {
+  description = "Numeric GitHub repository ID (part of the OIDC sub claim). Empty = name-only sub format."
+  type        = string
+  default     = ""
+}
+
 variable "environments" {
   type    = list(string)
   default = ["staging", "production"]

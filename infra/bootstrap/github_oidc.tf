@@ -15,6 +15,16 @@
 locals {
   github_repo_full = "${var.github_owner}/${var.github_repo}"
 
+  # GitHub now puts immutable IDs in the OIDC "sub" claim:
+  #   repo:<owner>@<owner_id>/<repo>@<repo_id>:<context>
+  # The IDs never change, so a deleted-and-recreated repo (or a renamed
+  # account taken over by someone else) gets a different sub and is refused.
+  # Find them with: gh api repos/<owner>/<repo> --jq '.owner.id, .id'
+  github_subject = (var.github_owner_id != "" && var.github_repo_id != ""
+    ? "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
+    : "repo:${local.github_repo_full}"
+  )
+
   oidc_provider_arn = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : (
     "arn:${local.partition}:iam::${local.account_id}:oidc-provider/token.actions.githubusercontent.com"
   )
@@ -31,10 +41,10 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 data "aws_iam_policy_document" "trust" {
   for_each = {
-    plan              = ["repo:${local.github_repo_full}:pull_request", "repo:${local.github_repo_full}:ref:refs/heads/main"]
-    ecr-push          = ["repo:${local.github_repo_full}:ref:refs/heads/main"]
-    deploy-staging    = ["repo:${local.github_repo_full}:environment:staging"]
-    deploy-production = ["repo:${local.github_repo_full}:environment:production"]
+    plan              = ["${local.github_subject}:pull_request", "${local.github_subject}:ref:refs/heads/main"]
+    ecr-push          = ["${local.github_subject}:ref:refs/heads/main"]
+    deploy-staging    = ["${local.github_subject}:environment:staging"]
+    deploy-production = ["${local.github_subject}:environment:production"]
   }
 
   statement {

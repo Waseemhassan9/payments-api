@@ -206,7 +206,7 @@ Ways to cut it further (not done, to keep the reference setup "production-shaped
 - The ECS circuit breaker rolls back automatically if tasks fail.
 - Production is behind a GitHub environment with required reviewers and a `main`-only rule.
 
-**Identity: four OIDC roles, each trusting one exact `sub`.**
+**Identity: four OIDC roles, each trusting one exact `sub`.** GitHub now includes immutable owner and repo IDs in the `sub` (`repo:Waseemhassan9@169898706/payments-api@1480406592:environment:production`), and the trust policies match that exact form. A repo that is deleted and recreated under the same name, or an account name that someone else takes over, gets different IDs and is refused.
 
 - `plan` (`pull_request` / `main`): `ReadOnlyAccess` plus an explicit **Deny** on data reads (DynamoDB items, secret values, SSM parameters, log events, S3 objects outside the state bucket). A PR's Terraform code runs during plan, so this role must not be able to read customer data. Plans run with `-lock=false`, so it writes nothing at all.
 - `ecr-push` (`main` only): push and scan one repository.

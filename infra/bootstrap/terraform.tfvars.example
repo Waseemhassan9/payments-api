@@ -2,5 +2,8 @@
 aws_region   = "us-east-1"
 github_owner = "your-github-username"
 github_repo  = "payments-api"
+# IDs that GitHub puts in the OIDC sub claim (gh api repos/<owner>/<repo> --jq '.owner.id, .id')
+# github_owner_id = "12345678"
+# github_repo_id  = "987654321"
 # create_oidc_provider = false   # if the account already has token.actions.githubusercontent.com
 # force_destroy        = true    # only right before tearing the demo down
