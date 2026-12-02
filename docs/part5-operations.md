@@ -81,7 +81,11 @@ aws dynamodb describe-table --table-name $TARGET --region $REGION \
   --query 'Table.{Status:TableStatus,Items:ItemCount,Restore:RestoreSummary}'
 ```
 
-**Evidence:** the drill log and a screenshot go in `docs/` after running it against the deployed staging table (`docs/restore-drill-*.log`, `docs/screenshots/restore-drill.png`).
+**Evidence (run on 2 Dec 2026 against the deployed staging table):** restored `payments-staging` to `2026-12-02T08:58:32Z` into `payments-staging-restore-20261202T090332Z`. ACTIVE after **751 s**; the logs are in `docs/restore-drill-*.log`, with screenshots in `docs/screenshots/restore-drill*.png`.
+
+- Item count: 2 in the source, 2 restored. 0 items newer than the restore time. Sampled items identical.
+- The restored table came up with **PITR disabled and deletion protection off**. That is the point about settings that do not carry over.
+- The first run reported 2 false "DIFF"s because it hashed the raw CLI JSON, and DynamoDB doesn't keep attribute order. I fixed the check to compare the fields in a fixed order and re-ran it in `VERIFY_TABLE` mode: 0 mismatches.
 
 ### Checking the restored data before using it
 

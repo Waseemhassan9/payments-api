@@ -1,0 +1,36 @@
+== restore drill 20261202T092127Z: payments-staging -> payments-staging-restore-20261202T090332Z at 2026-12-02T08:58:32Z (region us-east-1)
+arn:aws:iam::143063372277:user/amazonBedock
+== 1. PITR status and restorable window of the source
+{
+    "PointInTimeRecoveryStatus": "ENABLED",
+    "RecoveryPeriodInDays": 35,
+    "EarliestRestorableDateTime": "2026-12-02T13:25:56+05:00",
+    "LatestRestorableDateTime": "2026-12-02T14:16:33.633000+05:00"
+}
+== verify-only mode: checking existing restored table payments-staging-restore-20261202T090332Z
+{
+    "Status": "ACTIVE",
+    "Items": 0,
+    "Restore": null,
+    "SSE": "ENABLED",
+    "Key": [
+        {
+            "AttributeName": "pk",
+            "KeyType": "HASH"
+        }
+    ]
+}
+== 4. checks before use
+items: source(now)=2 restored(@2026-12-02T08:58:32Z)=2
+-- no item newer than the restore time:
+items with createdAt > restore time: 0
+-- sample of items present in both tables with identical content:
+  same  IDEMPOTENCY#smoke-faabf381ceaa8b3ec5b270f9c82475aef13b4eac-1-1796200650
+  same  IDEMPOTENCY#smoke-0be1ca812323e9b2a8546001c92ead70ddfd4def-1-1796200174
+sample mismatches: 0 (expected 0 unless items changed after the restore time)
+-- settings a restore does NOT copy (must be re-applied before real use):
+"DISABLED"
+false
+(PITR, deletion protection, TTL, auto scaling, tags, alarms and IAM all have to be set on the new table)
+== done. Restored table: payments-staging-restore-20261202T090332Z. Delete it after the drill:
+   aws dynamodb delete-table --table-name payments-staging-restore-20261202T090332Z --region us-east-1
