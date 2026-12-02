@@ -1,0 +1,157 @@
+name: pull-request
+
+# pull_request (NOT pull_request_target): code from the PR runs without
+# secrets and with a read-only token. Fork PRs get no OIDC token at all.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  TF_VERSION: "1.17.2"
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  app:
+    name: lint and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:latest # test-only service container
+        ports: ["8000:8000"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - name: Unit + integration tests (DynamoDB Local)
+        run: npm test
+        env:
+          DYNAMODB_ENDPOINT: http://localhost:8000
+      - name: Dependency audit (production deps)
+        run: npm audit --omit=dev --audit-level=high
+
+  image:
+    name: build and scan image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build (not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          load: true
+          push: false
+          tags: payments-api:pr-${{ github.event.pull_request.head.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Check the image runs as non-root
+        run: |
+          user=$(docker image inspect --format '{{.Config.User}}' payments-api:pr-${{ github.event.pull_request.head.sha }})
+          echo "image user: $user"
+          if [ -z "$user" ] || [ "$user" = "root" ] || [ "${user%%:*}" = "0" ]; then
+            echo "::error::image runs as root"; exit 1
+          fi
+      - name: Scan image (fail on fixable HIGH/CRITICAL)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: payments-api:pr-${{ github.event.pull_request.head.sha }}
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table
+
+  terraform-static:
+    name: terraform fmt + validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff infra
+      - name: terraform validate (stack and bootstrap)
+        run: |
+          for dir in infra/stack infra/bootstrap; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+  terraform-plan:
+    name: terraform plan (${{ matrix.environment }})
+    needs: terraform-static
+    # Fork PRs cannot get an OIDC token; skip instead of failing.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # OIDC token for the read-only plan role
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [staging, production]
+    defaults:
+      run:
+        working-directory: infra/stack
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.PLAN_ROLE_ARN }}
+          role-session-name: plan-${{ matrix.environment }}-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: terraform init
+        run: |
+          terraform init -input=false \
+            -backend-config=../environments/${{ matrix.environment }}.s3.tfbackend \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+      - name: terraform plan (read-only, no lock, never applied)
+        env:
+          IMAGE: ${{ vars.ECR_REPOSITORY_URL }}:${{ github.event.pull_request.head.sha }}
+        run: |
+          terraform plan -input=false -lock=false -no-color \
+            -var-file=../environments/${{ matrix.environment }}.tfvars \
+            -var "account_id=${{ vars.AWS_ACCOUNT_ID }}" \
+            -var "image=${IMAGE}" \
+            -var "app_version=${{ github.event.pull_request.head.sha }}" \
+            -out=tfplan
+          {
+            echo "### terraform plan: ${{ matrix.environment }}"
+            echo '```'
+            terraform show -no-color tfplan | tail -n 200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

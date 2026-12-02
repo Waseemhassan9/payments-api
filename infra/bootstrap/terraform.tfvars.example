@@ -1,0 +1,6 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is git-ignored)
+aws_region   = "us-east-1"
+github_owner = "your-github-username"
+github_repo  = "payments-api"
+# create_oidc_provider = false   # if the account already has token.actions.githubusercontent.com
+# force_destroy        = true    # only right before tearing the demo down

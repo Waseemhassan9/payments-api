@@ -1,0 +1,30 @@
+# Node
+node_modules/
+npm-debug.log*
+coverage/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+*.tfvars
+!infra/environments/*.tfvars
+infra/bootstrap/terraform.tfvars
+override.tf
+override.tf.json
+*_override.tf
+
+# Secrets / local env
+.env
+.env.*
+*.pem
+*.key
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
