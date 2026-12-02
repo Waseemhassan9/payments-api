@@ -9,7 +9,7 @@ A small payments API on AWS with two environments (staging, production), Terrafo
 
 > **Pipeline runs**
 > - Release (build once → staging + smoke test → manual approval → production, same digest): [run #4](https://github.com/Waseemhassan9/payments-api/actions/runs/46842280711). Screenshots: [job graph](docs/screenshots/release-run.png), [production approval](docs/screenshots/production-approval.png), [staging smoke test](docs/screenshots/staging-smoke-test.png)
-> - Pull request checks (lint, tests, image scan, fmt, validate, plan staging + production): _PR link_. Screenshot: [PR checks](docs/screenshots/pr-checks.png)
+> - Pull request checks (lint, tests, image scan, fmt, validate, plan staging + production): [PR #2](https://github.com/Waseemhassan9/payments-api/pull/2). Screenshot: [PR checks](docs/screenshots/pr-checks.png)
 > - Restore drill (staging PITR → new table, ACTIVE in 751 s, 2/2 items, 0 mismatches): logs [restore-drill-20261202T090332Z.log](docs/restore-drill-20261202T090332Z.log) · [restore-drill-20261202T092127Z.log](docs/restore-drill-20261202T092127Z.log) · screenshots [restore](docs/screenshots/restore-drill.png), [verification](docs/screenshots/restore-drill-verify.png)
 >
 > The first three release runs failed and were fixed; they're left visible on purpose:
