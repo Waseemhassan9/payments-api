@@ -2,7 +2,7 @@
 
 A small payments API on AWS with two environments (staging, production), Terraform and a GitHub Actions pipeline with safe releases.
 
-- **App:** Node.js 22 + Fastify. `GET /health`, `POST /payments` with an `Idempotency-Key`, stored in DynamoDB. Distroless image running as non-root.
+- **App:** Node.js 24 (LTS) + Fastify. `GET /health`, `POST /payments` with an `Idempotency-Key`, stored in DynamoDB. Distroless image running as non-root.
 - **Infra:** one Terraform root module plus four modules, used by both environments. Each environment has its own state and lock.
 - **Pipeline:** PRs get lint, tests, image scan, fmt, validate and plan for both environments. After merge: build once, deploy to staging, smoke test, manual approval, then production with the **same digest**. GitHub OIDC only.
 - **Docs:** [Part 4: snippet review](docs/part4-review.md) · [Part 5: incident and restore drill](docs/part5-operations.md)
@@ -224,7 +224,7 @@ Ways to cut it further (not done, to keep the reference setup "production-shaped
 - `UnHealthyHostCount` > 0 for 2 minutes.
 - DynamoDB read + write throttle events > 0.
 
-**Image.** Multi-stage build. The runtime is `distroless/nodejs22:nonroot`: no shell, no package manager, uid 65532, files owned by root. The task sets `readonlyRootFilesystem`. The PR pipeline checks that the user isn't root and scans with Grype. The release pipeline scans the pushed digest before deploying.
+**Image.** Multi-stage build. The runtime is `distroless/nodejs24-debian13:nonroot`: no shell, no package manager, uid 65532, files owned by root. The task sets `readonlyRootFilesystem`. The PR pipeline checks that the user isn't root and scans with Grype. The release pipeline scans the pushed digest before deploying.
 
 **Actions supply chain.** Every third-party action is pinned to a full commit SHA. Dependabot keeps actions, npm, Docker and Terraform providers up to date.
 
