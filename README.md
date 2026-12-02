@@ -7,7 +7,15 @@ A small payments API on AWS with two environments (staging, production), Terrafo
 - **Pipeline:** PRs get lint, tests, image scan, fmt, validate and plan for both environments. After merge: build once, deploy to staging, smoke test, manual approval, then production with the **same digest**. GitHub OIDC only.
 - **Docs:** [Part 4: snippet review](docs/part4-review.md) · [Part 5: incident and restore drill](docs/part5-operations.md)
 
-> **Pipeline runs:** _add links or screenshots of the passing runs here (`docs/screenshots/`)._
+> **Pipeline runs**
+> - Release (build once → staging + smoke test → manual approval → production, same digest): [run #4](https://github.com/Waseemhassan9/payments-api/actions/runs/46842280711). Screenshots: [job graph](docs/screenshots/release-run.png), [production approval](docs/screenshots/production-approval.png), [staging smoke test](docs/screenshots/staging-smoke-test.png)
+> - Pull request checks (lint, tests, image scan, fmt, validate, plan staging + production): _PR link_. Screenshot: [PR checks](docs/screenshots/pr-checks.png)
+> - Restore drill (staging PITR → new table, ACTIVE in 751 s, 2/2 items, 0 mismatches): logs [restore-drill-20261202T090332Z.log](docs/restore-drill-20261202T090332Z.log) · [restore-drill-20261202T092127Z.log](docs/restore-drill-20261202T092127Z.log) · screenshots [restore](docs/screenshots/restore-drill.png), [verification](docs/screenshots/restore-drill-verify.png)
+>
+> The first three release runs failed and were fixed; they're left visible on purpose:
+> 1. OIDC `sub` mismatch: GitHub now puts immutable owner and repo IDs in the claim. Fixed in the role trust policies.
+> 2. The image scan blocked a Debian 12 base image with unfixed OpenSSL/glibc CVEs. Moved to `distroless/nodejs24-debian13`.
+> 3. The staging smoke test caught replays coming back with fields in a different order (DynamoDB doesn't keep map order). The first response is now stored as exact JSON, with regression tests.
 
 ---
 
