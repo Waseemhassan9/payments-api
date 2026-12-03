@@ -159,13 +159,19 @@ This creates the state bucket (versioned, SSE-KMS, TLS-only, public access block
 cd infra/stack
 for env in production staging; do
   terraform init -reconfigure -backend-config=../environments/$env.s3.tfbackend -backend-config="bucket=<state bucket>"
-  ARGS="-var-file=../environments/$env.tfvars -var account_id=<id> -var image=<ecr url>:teardown"
-  terraform apply   $ARGS -var table_deletion_protection=false -var alb_deletion_protection=false
-  terraform destroy $ARGS -var table_deletion_protection=false -var alb_deletion_protection=false
+  ARGS="-var-file=../environments/$env.tfvars -var account_id=<id> -var image=<ecr url>:teardown \
+        -var table_deletion_protection=false -var alb_deletion_protection=false"
+  # 1. switch off deletion protection on the table and the ALB only. Targeted on purpose:
+  #    a full apply would also roll ECS to the placeholder image and hang.
+  terraform apply   $ARGS -target=module.table -target=module.service.aws_lb.this
+  # 2. destroy the environment
+  terraform destroy $ARGS
 done
 cd ../bootstrap && terraform apply -var force_destroy=true && terraform destroy -var force_destroy=true
 # (if bootstrap state was migrated into the bucket, move it back to local first: comment out backend.tf, terraform init -migrate-state)
 ```
+
+To bring the environments back, run the **release** workflow on `main` (Actions → release → Run workflow), or push to `main`. Staging plus production with approval takes about 20 minutes. The bootstrap is left in place between runs because it costs under $1/month.
 
 Teardown uses the admin identity on purpose. The pipeline's deploy roles have an explicit `Deny` on `dynamodb:DeleteTable`.
 
