@@ -15,8 +15,8 @@
     "test:integration": "DYNAMODB_ENDPOINT=${DYNAMODB_ENDPOINT:-http://localhost:8000} node --test --test-reporter=spec test/**/*.test.js"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1182.0",
-    "@aws-sdk/lib-dynamodb": "^3.1182.0",
+    "@aws-sdk/client-dynamodb": "^3.1185.0",
+    "@aws-sdk/lib-dynamodb": "^3.1185.0",
     "fastify": "^5.12.8"
   },
   "devDependencies": {
