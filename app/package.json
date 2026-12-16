@@ -17,7 +17,7 @@
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1182.0",
     "@aws-sdk/lib-dynamodb": "^3.1182.0",
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.9"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
